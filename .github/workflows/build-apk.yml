@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: build-apk-${{ github.ref }}
@@ -43,14 +43,19 @@ jobs:
         run: flutter build apk --release --verbose 2>&1 | tee build.log; test ${PIPESTATUS[0]} -eq 0
         shell: bash
 
-      - name: Check APK exists
-        run: ls -lh build/app/outputs/flutter-apk/
+      - name: Rename APK
+        run: cp build/app/outputs/flutter-apk/app-release.apk rtcorbit-rc1.apk && ls -lh rtcorbit-rc1.apk
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: rtcorbit-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
-          if-no-files-found: error
+      - name: Publish rc1 release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete rc1 --cleanup-tag --yes || true
+          gh release create rc1 rtcorbit-rc1.apk \
+            --target "$GITHUB_SHA" \
+            --title "rc1" \
+            --notes "Release candidate 1 - built from $GITHUB_SHA" \
+            --prerelease
 
       - uses: actions/upload-artifact@v4
         if: failure()
